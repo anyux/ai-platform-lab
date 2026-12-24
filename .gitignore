@@ -1,0 +1,23 @@
+# Go binaries
+*.exe
+*.out
+*.test
+
+# Build directories
+bin/
+dist/
+
+# IDE
+.vscode/
+.idea/
+
+# OS
+.DS_Store
+
+# Sensitive files
+*.pem
+*.key
+*.crt
+kubeconfig
+kubeconfig-*
+.env
