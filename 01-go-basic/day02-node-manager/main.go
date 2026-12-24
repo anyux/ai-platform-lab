@@ -24,20 +24,32 @@ func main() {
    fmt.Println("===== Kubernetes Cluster =====")
    fmt.Println("print all nodesname and role")
    
-   for nodename,role := range(clusterRole) {
-     fmt.Printf("%s -> %s\n",nodename,role)
+   for _,clusterNode := range(clusterNodes) {
+     fmt.Printf("%s -> %s\n",clusterNode,clusterRole[clusterNode])
     }
    
    fmt.Println("===== Add Node =====")
-   clusterNodes = append(clusterNodes,"zhengjieops-no4") 
+   no4_name :="zhengjieops-no4"
+   no4_role :="worker"
+   clusterNodes = append(clusterNodes,no4_name)
+   clusterRole[no4_name]=no4_role
    fmt.Printf("Added: %s\n",clusterNodes[len(clusterNodes)-1])
+   //for _,clusterNode := range(clusterNodes) {
+   //  fmt.Printf("%s -> %s\n",clusterNode,clusterRole[clusterNode])
+   // }
 
    
    fmt.Println("===== Delete Node =====")
    deleteIndex :=4
    deleteName := clusterNodes[deleteIndex]
    clusterNodes = append(clusterNodes[:deleteIndex], clusterNodes[deleteIndex+1:]...)
+   delete(clusterRole,deleteName)
+   
+
    fmt.Println("Deleted: ",deleteName)
+   //for _,clusterNode := range(clusterNodes) {
+   //  fmt.Printf("%s -> %s\n",clusterNode,clusterRole[clusterNode])
+   // }
 
    fmt.Println("===== Node Summary =====")
    fmt.Println("Total Nodes: ",len(clusterNodes))
