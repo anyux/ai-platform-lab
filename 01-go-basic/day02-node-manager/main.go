@@ -43,13 +43,14 @@ func main() {
    deleteIndex :=4
    deleteName := clusterNodes[deleteIndex]
    clusterNodes = append(clusterNodes[:deleteIndex], clusterNodes[deleteIndex+1:]...)
-   delete(clusterRole,deleteName)
+   //delete(clusterRole,deleteName)
+   delete(clusterRole,clusterNodes[deleteIndex])
    
 
    fmt.Println("Deleted: ",deleteName)
-   //for _,clusterNode := range(clusterNodes) {
-   //  fmt.Printf("%s -> %s\n",clusterNode,clusterRole[clusterNode])
-   // }
+   for _,clusterNode := range(clusterNodes) {
+     fmt.Printf("%s -> %s\n",clusterNode,clusterRole[clusterNode])
+    }
 
    fmt.Println("===== Node Summary =====")
    fmt.Println("Total Nodes: ",len(clusterNodes))
