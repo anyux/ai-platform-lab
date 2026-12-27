@@ -3,6 +3,7 @@ package main
 import (
 	"errors"
 	"fmt"
+	"slices"
 )
 
 type ResourceManager struct {
@@ -51,7 +52,7 @@ func (rm *ResourceManager) ListResources() {
 		case *Pod:
 			fmt.Printf("%s:%s, %s\n", "Pod", v.Name, v.Status)
 		default:
-			fmt.Errorf("Unknown", ErrResourceNotFound)
+			fmt.Errorf("Unknown %w", ErrResourceNotFound)
 		}
 	}
 
@@ -107,10 +108,12 @@ func (rm *ResourceManager) DeleteResource(name string) error {
 	}
 
 	// 4. 删除 Slice 中的元素
-	rm.Resources = append(
-		rm.Resources[:index],
-		rm.Resources[index+1:]...,
-	)
+	//rm.Resources = append(
+	//	rm.Resources[:index],
+	//	rm.Resources[index+1:]...,
+	//)
+	rm.Resources = slices.Delete(rm.Resources, index, index+1)
+
 	// 5. 返回 nil
 	return nil
 }
