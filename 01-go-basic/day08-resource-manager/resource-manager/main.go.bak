@@ -1,0 +1,452 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+)
+
+var (
+	ErrResourceNotFound = errors.New(
+		"resource not found",
+	)
+	ErrResourceAlreadyExists = errors.New(
+		"resource already exists",
+	)
+	ErrInvalidResource = errors.New(
+		"invalid resource",
+	)
+	ErrInvalidName = errors.New(
+		"invalid resource name",
+	)
+	ErrUnsupportedOperation = errors.New(
+    		"unsupported operation",
+	)
+)
+
+type Resource interface {
+	GetName() string
+	GetStatus() string
+}
+
+type StatusResource interface {
+	Resource
+	SetStatus(status string)
+}
+
+type NodeResource interface {
+	Resource
+	GetIP() string
+}
+
+type ResourceManager struct {
+	Resources []Resource
+}
+
+type Node struct {
+	Name   string
+	Status string
+	IP     string
+}
+
+type Pod struct {
+	Name   string
+	Status string
+}
+
+func (n *Node) GetName() string {
+	return n.Name
+}
+
+func (n *Node) SetStatus(status string)  {
+	n.Status = status
+}
+func (n *Node) GetStatus() string {
+	return n.Status
+}
+
+func (n *Node) GetIP() string {
+	return n.IP
+}
+
+func checkGetIP(r Resource) string {
+	switch v := r.(type) {
+	case *Node:
+		return v.GetIP()
+	case *Pod:
+		return "pod hasn't IP"
+	default:
+		return "unkown struct type"
+	}
+}
+
+func (p *Pod) GetName() string {
+	return p.Name
+}
+
+func (p *Pod) GetStatus() string {
+	return p.Status
+}
+func (p *Pod) SetStatus(status string)  {
+	p.Status = status
+}
+
+func (rm *ResourceManager) AddResource(r Resource) error {
+	if isNilResource(r)  {
+		return ErrInvalidResource
+	}
+	
+	name := r.GetName()
+
+	if name == ""{
+		return ErrInvalidName
+	}
+
+	
+	//testNodes := []string{
+	// 	"ms1",
+	// 	"ms5",}
+	//fmt.Printf("AddResource ===== print r Resources ======: %T\n",r)
+	fmt.Printf("AddResource ===== print r Resources ======: %v\n", r)
+	fmt.Printf("AddResource ===== print r Resources ======: %v\n", r.GetName())
+	findResult, err := rm.FindResource(name)
+	fmt.Println("AddResource ==== findResult: ====> ", findResult)
+	fmt.Println("err: =====> ", err)
+	if err == nil {
+		return fmt.Errorf(
+			"add resource %q: %w",
+			name,
+			ErrResourceAlreadyExists,
+		)
+	}
+
+	if !errors.Is(err, ErrResourceNotFound) {
+		return fmt.Errorf(
+			"check resource %q: %w",
+			name,
+			err,
+		)
+	}
+
+
+	rm.Resources = append(rm.Resources, r)
+	fmt.Printf("AddResource ===== print rm *ResourceManager append  ======: %v\n", r.GetName())
+
+	return nil
+}
+
+func (rm *ResourceManager) ListResources() {
+	//fmt.Printf("%T\n",rm)
+	//fmt.Printf("%v\n",rm)
+	//fmt.Printf("%v\n",rm.Resources)
+	//fmt.Printf("%T\n",rm.Resources)
+	//tmp := rm.Resources[0]
+	//fmt.Println(tmp)
+	for i, _ := range rm.Resources {
+		switch v := rm.Resources[i].(type) {
+		case *Node:
+			fmt.Printf("%s:%s, %s, %s\n", "Node", v.Name, v.Status, v.IP)
+		case *Pod:
+			fmt.Printf("%s:%s, %s\n", "Pod", v.Name, v.Status)
+		default:
+			fmt.Errorf("Unknown", ErrResourceNotFound)
+		}
+	}
+
+}
+
+func (rm *ResourceManager) FindResource(name string) (Resource, error) {
+	if name == "" {
+		return nil, ErrResourceNotFound
+	}
+
+	for i, _ := range rm.Resources {
+		//fmt.Println("FindResource === print i====",i)
+		//fmt.Println("FindResource === print rm.Resources[i]====",rm.Resources[i])
+		//fmt.Println("FindResource === print rm.Resources[i]====", rm.Resources[i])
+		if rm.Resources[i].GetName() == name {
+			return rm.Resources[i], nil
+		}
+	}
+	return nil, fmt.Errorf(
+		"find resource %q: %w",
+		name,
+		ErrResourceNotFound,
+	)
+}
+
+func (rm *ResourceManager) CountResources() int {
+	return len(rm.Resources)
+}
+
+func (rm *ResourceManager) DeleteResource(name string) error {
+    var index int
+    // TODO:
+    // 1. 检查 name 是否为空
+    if name == "" {
+	    return ErrInvalidName
+    }
+    // 2. 遍历 Resources
+    findResult, err := rm.FindResource(name)
+    if err != nil {
+    // 6. 找不到则返回包装后的错误
+	    return fmt.Errorf(
+		    "not found %q: %w",
+		    name,
+		    err,
+	    )
+    }
+    // 3. 找到对应资源的索引
+    for i,instance := range rm.Resources {
+	    if findResult == instance {
+		    index = i
+		    break
+	    }
+    }
+
+    // 4. 删除 Slice 中的元素
+    rm.Resources = append(
+	    rm.Resources[:index],
+	    rm.Resources[index+1:]...
+    )
+    // 5. 返回 nil
+    return nil
+}
+
+func (rm *ResourceManager) UpdateResourceStatus(name string, status string) error {
+    var index int
+    if name == "" {
+	    return ErrInvalidName
+    }
+    if status == "" {
+	    return ErrUnsupportedOperation
+    }
+    
+    // TODO:
+    // 1. 查询资源
+    findResult, err := rm.FindResource(name)
+    // 2. 处理查询错误
+    if err != nil {
+	    return fmt.Errorf(
+		    "not found %q: %w",
+		    name,
+		    err,
+	    )
+    }
+    for i,instance := range rm.Resources {
+	    if findResult == instance {
+		    index = i
+		    break
+	    }
+    }
+    // 3. 使用类型断言判断是否支持状态修改
+    sr,ok := rm.Resources[index].(StatusResource)
+    if !ok{
+	return ErrUnsupportedOperation
+    }
+    	// 4. 调用 SetStatus
+	sr.SetStatus(status)
+
+
+    // 5. 返回结果
+    return nil
+}
+
+
+func isNilResource(r Resource) bool {
+	if r == nil {
+		return true
+	}
+	switch v := r.(type) {
+	case *Node:
+		return v == nil
+	case *Pod:
+		return v == nil
+	default:
+		return false
+	}
+}
+
+func fourPrintln() {
+	for i := 0; i < 4; i++ {
+		fmt.Println()
+	}
+}
+
+func main() {
+
+	nodes := []Node{
+		{Name: "ms1", Status: "Ready", IP: "192.168.255.101"},
+		{Name: "ms2", Status: "NotReady", IP: "192.168.255.102"},
+		{Name: "ms20", Status: "NotReady", IP: "192.168.255.122"},
+		{Name: "ms20", Status: "NotReady", IP: "192.168.255.132"},
+	}
+	pods := []Pod{
+		{Name: "nginx-vxdfh", Status: "Running"},
+		{Name: "nginx-3xapk", Status: "Pending"},
+		{Name: "nginx-4xapk", Status: "Running"},
+		{Name: "nginx-5xapk", Status: "Pending"},
+	}
+
+	rm := ResourceManager{}
+
+	fmt.Println("rm ====>", rm)
+
+	fmt.Println("============ init Add nodes ===============")
+	for i, _ := range nodes {
+		err := rm.AddResource(&nodes[i])
+		if err != nil {
+			fmt.Println(err)
+		}
+	}
+	fourPrintln()
+
+	fmt.Println("============ init Add pods ===============")
+	for i, _ := range pods {
+		err :=rm.AddResource(&pods[i])
+		if err != nil {
+			fmt.Println(err)
+		}
+	}
+	fourPrintln()
+
+	fmt.Println("============ errNode Add ===============")
+	errNode := Node{Name: "ms1", Status: "Ready", IP: "192.168.255.101"}
+	err := rm.AddResource(&errNode)
+		if err != nil {
+			fmt.Println(err)
+		}
+	//if errors.Is(ok, ErrResourceAlreadyExists) {
+	//	fmt.Println("errorNode", errNode, ok)
+	//} else {
+	//	fmt.Println("errNode", errNode, " Add successfully")
+	//}
+	fourPrintln()
+
+	fmt.Println("============ errNode Add ===============")
+	errPod := Pod{Name: "nginx-3xapk", Status: "Pending"}
+	err = rm.AddResource(&errPod)
+		if err != nil {
+			fmt.Println(err)
+		}
+	//if errors.Is(ok, ErrResourceAlreadyExists) {
+	//	fmt.Println("errorPod", errPod, ok)
+	//} else {
+	//	fmt.Println("errPod", errPod, " Add successfully")
+	//}
+	fourPrintln()
+
+	fmt.Println("===== Resource List =====")
+	rm.ListResources()
+	fourPrintln()
+
+	fmt.Printf("Total resources: %d\n", rm.CountResources())
+
+	fmt.Println("===== Find Resource =====")
+	testNodes := []string{
+		"ms1",
+		"ms5"}
+
+	for _, testNode := range testNodes {
+		findResult, err := rm.FindResource(testNode)
+		if err == nil {
+			fmt.Println(findResult.GetName(), findResult.GetStatus())
+		} else {
+			fmt.Println(fmt.Errorf("%s %v\n", testNode, ErrResourceNotFound))
+		}
+	}
+	fourPrintln()
+
+	fmt.Println("===== Add Resource =====")
+	addNode := Node{
+		Name:   "zhengjieops-ms3",
+		Status: "Ready",
+		IP:     "192.168.255.103",
+	}
+	err = rm.AddResource(&addNode)
+		if err != nil {
+			fmt.Println(err)
+		}
+
+	fourPrintln()
+
+	fmt.Println("===== Before Resource List =====")
+	rm.ListResources()
+	fourPrintln()
+
+	fmt.Println("===== Before Resource List checkGetIP=====")
+	for i, _ := range rm.Resources {
+		fmt.Println(checkGetIP(rm.Resources[i]))
+	}
+
+	fourPrintln()
+	
+	var r Resource
+	err = rm.AddResource(r)
+		if err != nil {
+			fmt.Println(err)
+		}
+	var n *Node
+	 r = n
+	err = rm.AddResource(r)
+		if err != nil {
+			fmt.Println(err)
+		}
+	fmt.Println("===== Delete first Resource List ms1 =====")
+	deleteNames :=[]string{
+		"ms1",
+		"ms1",
+		"ms3",
+		"nginx-vxdfh",
+		"nginx-vxdfh",
+		"",
+	}
+	for _,deleteName := range deleteNames {
+		err = rm.DeleteResource(deleteName)
+		if err != nil {
+			fmt.Printf("delete name is :%q,%s\n",deleteName,err)
+		}
+	}
+	fmt.Println("===== Delete Before Resource List =====")
+	rm.ListResources()
+	fmt.Printf("Total resources: %d\n", rm.CountResources())
+	fourPrintln()
+
+	updateNodes :=[]Node{
+		{Name: "ms1",Status:"NotReady"},
+		{Name: "ms2",Status:"Ready"},
+		{Name: "ms5",Status:"NotReady"},
+		{Name: "ms5",Status:""},
+		{Name: "",Status:"NotReady"},
+		{Name: "",Status:""},
+	}
+	updatePods :=[]Pod{
+		{Name: "nginx-vxdfh",Status: "running",},
+		{Name: "nginx-4xapk", Status: "Running"},
+		{Name: "",Status:""},
+		{Name: "nginx-4xapk", Status: ""},
+		{Name: "", Status: "Running"},
+		{Name: "nginx-4xapk", Status: "Running"},
+	}
+	for _,updatePod := range updatePods{
+		err = rm.UpdateResourceStatus(updatePod.Name,updatePod.Status)
+		if err != nil {
+			fmt.Printf("update name is :%q,%s\n",updatePod.Name,err)
+		}
+	}
+	for _,updateNode := range updateNodes{
+		err = rm.UpdateResourceStatus(updateNode.Name,updateNode.Status)
+		if err != nil {
+			fmt.Printf("update name is :%q,%s\n",updateNode.Name,err)
+		}
+	}
+	fmt.Println("===== Update Before Resource List =====")
+	rm.ListResources()
+	fmt.Printf("Total resources: %d\n", rm.CountResources())
+	fourPrintln()
+
+
+
+
+	
+
+}
