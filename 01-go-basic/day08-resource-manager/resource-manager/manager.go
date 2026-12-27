@@ -43,7 +43,7 @@ func (rm *ResourceManager) AddResource(r Resource) error {
 	return nil
 }
 
-func (rm *ResourceManager) ListResources() {
+func (rm *ResourceManager) ListResources() error {
 
 	for i, _ := range rm.Resources {
 		switch v := rm.Resources[i].(type) {
@@ -52,9 +52,10 @@ func (rm *ResourceManager) ListResources() {
 		case *Pod:
 			fmt.Printf("%s:%s, %s\n", "Pod", v.Name, v.Status)
 		default:
-			fmt.Errorf("Unknown %w", ErrResourceNotFound)
+			return fmt.Errorf("Unknown %w", ErrResourceNotFound)
 		}
 	}
+	return nil
 
 }
 
